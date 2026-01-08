@@ -1,0 +1,171 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   // 'teacher' or 'student'
+  avatar    String?
+  classId   String?  // Öğrenciler için sınıf ID'si
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  createdClasses      Class[]         @relation("TeacherClasses")
+  classes             Class[]         @relation("StudentClasses")
+  createdAssignments  Assignment[]    @relation("TeacherAssignments")
+  submissions         Submission[]
+  grades              Grade[]
+  announcements       Announcement[]
+  notifications       Notification[]
+
+  @@index([email])
+  @@index([role])
+}
+
+model Class {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  teacherId   String
+  joinCode    String   @unique @default(cuid())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  teacher        User          @relation("TeacherClasses", fields: [teacherId], references: [id], onDelete: Cascade)
+  students       User[]        @relation("StudentClasses")
+  assignments    Assignment[]
+  announcements  Announcement[]
+
+  @@index([teacherId])
+  @@index([joinCode])
+}
+
+model Assignment {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  type        String   // 'homework' or 'exam'
+  teacherId   String
+  teacherName String
+  classId     String
+  dueDate     DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  teacher     User         @relation("TeacherAssignments", fields: [teacherId], references: [id], onDelete: Cascade)
+  class       Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+  grades      Grade[]
+
+  @@index([teacherId])
+  @@index([classId])
+  @@index([dueDate])
+}
+
+model Submission {
+  id           String   @id @default(cuid())
+  assignmentId String
+  studentId    String
+  studentName  String
+  content      String
+  submittedAt  DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  files      File[]
+  grade      Grade?     @relation("SubmissionGrade")
+
+  @@unique([assignmentId, studentId])
+  @@index([assignmentId])
+  @@index([studentId])
+}
+
+model File {
+  id          String   @id @default(cuid())
+  submissionId String
+  name        String
+  size        Int
+  type        String
+  base64      String
+  createdAt   DateTime @default(now())
+
+  // Relations
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId])
+}
+
+model Grade {
+  id            String    @id @default(cuid())
+  assignmentId  String
+  assignmentTitle String
+  studentId     String
+  grade         Float
+  feedback      String?
+  gradedAt      DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  submission Submission? @relation("SubmissionGrade", fields: [assignmentId, studentId], references: [assignmentId, studentId], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+  @@index([assignmentId])
+  @@index([studentId])
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  authorId  String
+  authorName String
+  classId   String?
+  priority  String   @default("medium") // 'low', 'medium', 'high'
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  author User    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  class  Class?  @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([authorId])
+  @@index([classId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   @default("info") // 'info', 'success', 'warning', 'error'
+  read      Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([read])
+  @@index([createdAt])
+}
+
